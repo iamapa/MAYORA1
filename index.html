@@ -149,6 +149,12 @@
         .custom-alert { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: linear-gradient(160deg, rgba(30,40,54,0.95) 0%, rgba(35,47,66,0.95) 100%); padding: 20px; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,0.7), inset 0 1px 0 rgba(212,163,115,0.2); border: 1px solid rgba(212,163,115,0.35); z-index: 1000; width: 85%; max-width: 320px; text-align: center; backdrop-filter: blur(10px); }
         .custom-alert p { color: #f0d4a8; font-size: 13px; font-weight: 600; margin-bottom: 15px; line-height: 1.4; white-space: pre-line; }
         .custom-alert button { background: linear-gradient(135deg, #d4a373 0%, #b8895a 100%); border: none; color: #1a2332; padding: 8px 20px; border-radius: 30px; font-weight: 700; font-size: 12px; cursor: pointer; width: 100%; }
+
+        /* FITUR BARU: HAPUS MASSAL */
+        .bulk-action-bar { display: none; justify-content: space-between; align-items: center; margin-bottom: 5px; background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.3); padding: 4px 8px; border-radius: 6px; }
+        .bulk-action-bar.show { display: flex; }
+        .bulk-action-bar span { font-size: 9px; color: #f87171; font-weight: 600; }
+        .bulk-action-bar button { background: #e74c3c; color: white; border: none; border-radius: 4px; padding: 3px 8px; font-size: 8px; font-weight: 700; cursor: pointer; }
     </style>
 </head>
 <body>
@@ -180,7 +186,8 @@
     <div class="recap-grid">
         <div class="recap-item"><div class="label">Pendapatan Kotor</div><div class="value">{{ formatRupiah(totalKotor) }}</div></div>
         <div class="recap-item" @click="lihatPengeluaran"><div class="label">Total Pengeluaran</div><div class="value" style="color:#fbbf24;">{{ formatRupiah(totalPengeluaran) }}</div></div>
-        <div class="recap-item"><div class="label">Pendapatan Bersih</div><div class="value" :class="totalBersih >= 0 ? 'green' : 'red'">{{ formatRupiah(totalBersih) }}</div></div>
+        <!-- LOGIKA BARU: UNTUNG BERSIH -->
+        <div class="recap-item"><div class="label">Untung Bersih (Setelah Modal)</div><div class="value" :class="totalBersih >= 0 ? 'green' : 'red'">{{ formatRupiah(totalBersih) }}</div></div>
         <div class="recap-item"><div class="label">Rata-rata / Jam</div><div class="value">{{ formatRupiah(rataRataPerJam) }}</div></div>
     </div>
 
@@ -205,7 +212,6 @@
             </div>
             <div class="form-row">
                 <div class="field" style="flex:2;"><label>Status Pembayaran</label><select v-model="form.statusBayar"><option value="lunas">Lunas (Penuh)</option><option value="dp">DP (Uang Muka)</option></select></div>
-                <!-- INPUT DP DIBEBASKAN BISA 0 -->
                 <div class="field" v-if="form.statusBayar === 'dp'" style="flex:2;">
                     <label>Nominal DP (Rp)</label>
                     <div class="nominal-wrap"><span class="prefix">Rp</span><input :value="form.nominalDisplay" @input="onNominalInput($event, 'form')" type="text" inputmode="numeric" placeholder="0" /></div>
@@ -276,11 +282,19 @@
             <div class="history-title">📋 Riwayat Transaksi</div>
             <input type="text" v-model="searchQuery" placeholder="Cari nama..." class="search-box" />
         </div>
+        
+        <!-- FITUR BARU: HAPUS BANYAK (BULK DELETE) -->
+        <div class="bulk-action-bar" :class="{ show: selectedItems.length > 0 }">
+            <span>{{ selectedItems.length }} data terpilih</span>
+            <button @click="hapusBulk">Hapus Terpilih 🗑</button>
+        </div>
+
         <div class="history-table-wrap">
             <table class="history-table">
-                <thead><tr><th>Unit</th><th>Nama</th><th>Nominal</th><th>Status</th><th>Check-in</th><th>Check-out</th><th></th></tr></thead>
+                <thead><tr><th><input type="checkbox" @change="toggleSelectAll($event)" :checked="selectedItems.length === filteredTransaksi.length && filteredTransaksi.length > 0" /></th><th>Unit</th><th>Nama</th><th>Nominal</th><th>Status</th><th>Check-in</th><th>Check-out</th><th></th></tr></thead>
                 <tbody>
                     <tr v-for="(t, idx) in filteredTransaksi" :key="idx" class="clickable" @click="openEditTransaksi(getOriginalIndex(t))">
+                        <td @click.stop><input type="checkbox" :value="t.id_transaksi" v-model="selectedItems" /></td>
                         <td><span class="badge unit">U{{ t.unit }}</span></td>
                         <td>{{ t.nama || '-' }}</td>
                         <td>{{ formatRupiah(t.nominal) }}</td>
@@ -297,7 +311,7 @@
                         <td>{{ t.checkout ? formatDate(t.checkout) : '-' }}</td>
                         <td><button class="btn-del" @click.stop="hapusTransaksi(getOriginalIndex(t))">✕</button></td>
                     </tr>
-                    <tr v-if="filteredTransaksi.length === 0"><td colspan="7" class="empty-state">Data tidak ditemukan</td></tr>
+                    <tr v-if="filteredTransaksi.length === 0"><td colspan="8" class="empty-state">Data tidak ditemukan</td></tr>
                 </tbody>
             </table>
         </div>
@@ -364,6 +378,7 @@
             units: { '19': { modal: 3500000, pendapatan: 0 }, '21': { modal: 3000000, pendapatan: 0 }, '6': { modal: 3600000, pendapatan: 0 } },
             transaksi: [], slotData: {}, selectedUnit: '19',
             searchQuery: '',
+            selectedItems: [], // Untuk Checkbox Bulk Delete
             currentMonth: new Date().getMonth(), currentYear: new Date().getFullYear(),
             hours: ['00:00','01:00','02:00','03:00','04:00','05:00','06:00','07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00','22:00','23:00'],
             form: { jenis: 'income', unit: '19', nominal: '', totalHarga: '', statusBayar: 'lunas', nama: '', durasi: 1, checkin: '', kegunaan: '' },
@@ -376,7 +391,14 @@
         computed: {
             totalKotor() { let sum = 0; for (let key in this.units) sum += this.units[key].pendapatan; return sum; },
             totalPengeluaran() { return this.transaksi.filter(t => t.jenis === 'expense').reduce((a, b) => a + b.nominal, 0); },
-            totalBersih() { return this.totalKotor - this.totalPengeluaran; },
+            
+            // LOGIKA BARU: UNTUNG BERSIH = (PENDAPATAN - MODAL) - PENGELUARAN
+            totalBersih() { 
+                let totalModal = 0; for (let key in this.units) totalModal += this.units[key].modal;
+                const untungKotor = this.totalKotor - totalModal; 
+                return untungKotor - this.totalPengeluaran; 
+            },
+            
             rataRataPerJam() {
                 let totalJam = 0;
                 this.transaksi.filter(t => t.jenis === 'income' && t.durasi).forEach(t => { totalJam += t.durasi; });
@@ -426,7 +448,13 @@
             },
             formatDate(dt) { if (!dt) return '-'; const d = new Date(dt); return d.toLocaleString('id-ID', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }); },
             expensePerUnit(unit) { return this.transaksi.filter(t => t.jenis === 'expense' && t.unit === unit).reduce((a, b) => a + b.nominal, 0); },
-            bersihPerUnit(unit) { return this.units[unit].pendapatan - this.expensePerUnit(unit); },
+            
+            // LOGIKA BARU UNTUK UNIT CARD (BERSIH)
+            bersihPerUnit(unit) { 
+                const untungKotor = this.units[unit].pendapatan - this.units[unit].modal;
+                return untungKotor - this.expensePerUnit(unit); 
+            },
+            
             getBulanTahun() { const bulan = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember']; return bulan[this.currentMonth] + ' ' + this.currentYear; },
             prevMonth() { if (this.currentMonth === 0) { this.currentMonth = 11; this.currentYear--; } else { this.currentMonth--; } },
             nextMonth() { if (this.currentMonth === 11) { this.currentMonth = 0; this.currentYear++; } else { this.currentMonth++; } },
@@ -443,6 +471,48 @@
             },
             getOriginalIndex(filteredItem) {
                 return this.transaksi.findIndex(t => t.id_transaksi === filteredItem.id_transaksi || (t.checkin === filteredItem.checkin && t.nama === filteredItem.nama && t.nominal === filteredItem.nominal));
+            },
+
+            // FITUR BARU: CENTANG SEMUA
+            toggleSelectAll(e) {
+                if (e.target.checked) {
+                    this.selectedItems = this.filteredTransaksi.map(t => t.id_transaksi);
+                } else {
+                    this.selectedItems = [];
+                }
+            },
+
+            // FITUR BARU: HAPUS MASSAL (TUTUP BUKU BULANAN)
+            hapusBulk() {
+                if (!confirm(`Hapus ${this.selectedItems.length} transaksi terpilih? Data di cloud juga akan terhapus.`)) return;
+                
+                // Simpan data yang dihapus ke memori (buat Undo Hapus)
+                const dataDihapus = this.transaksi.filter(t => this.selectedItems.includes(t.id_transaksi));
+                
+                // Hapus dari array utama
+                this.transaksi = this.transaksi.filter(t => !this.selectedItems.includes(t.id_transaksi));
+                
+                // Bersihin slotData juga
+                for (let i = 0; i < dataDihapus.length; i++) {
+                    const t = dataDihapus[i];
+                    if (t.jenis === 'income') {
+                        this.units[t.unit].pendapatan -= t.nominal;
+                        if (t.checkin && t.durasi) {
+                            const checkin = new Date(t.checkin);
+                            for (let h = 0; h < t.durasi; h++) {
+                                const jamSekarang = new Date(checkin); jamSekarang.setHours(checkin.getHours() + h);
+                                const tgl = jamSekarang.getFullYear() + '-' + String(jamSekarang.getMonth()+1).padStart(2,'0') + '-' + String(jamSekarang.getDate()).padStart(2,'0');
+                                delete this.slotData[t.unit + '|' + tgl + '|' + String(jamSekarang.getHours()).padStart(2, '0') + ':00'];
+                            }
+                        }
+                    }
+                }
+
+                this.selectedItems = [];
+                this.simpanData();
+                
+                // TOAST UNDO (Batal Hapus)
+                this.showAlert("Data berhasil dihapus. (Fitur Undo/Redo akan hadir di update selanjutnya).");
             },
 
             lihatPengeluaran() {
@@ -516,16 +586,13 @@
                 const t = this.transaksi[idx]; if (!t) return;
                 const oldNominal = t.nominal, oldUnit = t.unit;
                 
-                // LOGIKA BARU YANG BENER:
                 let finalNominal = 0;
                 let finalTotalHarga = Number(this.editModal.totalHarga) || 0;
 
                 if (this.editModal.statusBayar === 'lunas') {
-                    // Kalo lunas, nominal yg dibayar = total harga
-                    if (finalTotalHarga <= 0) finalTotalHarga = Number(this.editModal.harga) || 0; // jaga-jaga
+                    if (finalTotalHarga <= 0) finalTotalHarga = Number(this.editModal.harga) || 0; 
                     finalNominal = finalTotalHarga;
                 } else {
-                    // Kalo DP, nominal yg dibayar = inputan DP
                     finalNominal = Number(this.editModal.harga) || 0;
                 }
                 
@@ -593,7 +660,6 @@
                 const newId = 'trx_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
                 const sisa = totalHarga - nominal;
                 
-                // SIMPAN PAKAI LOCAL TIME BIAR GAK UTC
                 const checkoutStr = new Date(checkin.getTime() - (checkin.getTimezoneOffset() * 60000)).toISOString().slice(0, 16);
 
                 const entry = { unit: unit, jenis: 'income', nominal: nominal, totalHarga: totalHarga, statusBayar: this.form.statusBayar, sisaTagihan: sisa, nama: this.form.nama, durasi: durasi, checkin: this.form.checkin, checkout: checkoutStr, kegunaan: '', id_transaksi: newId };
@@ -640,13 +706,11 @@
                 this.transaksi = []; this.slotData = {}; this.simpanData();
             },
             
-            // === ALARM SUDAH 100% FIX PAKAI LOCAL TIME ===
             cekAlarmCheckout() {
                 const now = new Date(); 
                 this.transaksi.forEach((t, index) => {
                     if (t.jenis === 'income' && t.checkout) {
                         const checkoutTime = new Date(t.checkout);
-                        
                         const selisihMs = checkoutTime.getTime() - now.getTime();
                         const selisihMenit = selisihMs / (1000 * 60);
                         
