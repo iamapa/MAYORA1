@@ -360,8 +360,11 @@
 
 <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
 <script>
-    const JSONBIN_BIN_ID = '6aa5ac51ac6210605ac5c577';
-    const JSONBIN_API_KEY = '$2a$10$3QqX.FTn0mo5RZuK3TeW0uuMlDomXSwPEwfRmrGOJpiLv6bbuESsy';
+    // ==== INI BAGIAN YANG SUDAH DIGANTI ====
+    const JSONBIN_BIN_ID = '6b19b0a675de94618d4f1b98';
+    const JSONBIN_API_KEY = '$2a$10$tUpJbPZCnhUbKGX.t2fgwuchDpAUd3GeqFXbJl2yQbFl.gDoo6ICi';
+    // =======================================
+    
     const JSONBIN_URL = 'https://api.jsonbin.io/v3/b/' + JSONBIN_BIN_ID;
 
     function bunyiAlarm() {
@@ -380,7 +383,6 @@
     new Vue({
         el: '#app',
         data: {
-            // UDAH DIUBAH: MODAL UNIT 6 JADI 3650000
             units: { '19': { modal: 3500000, pendapatan: 0 }, '21': { modal: 3000000, pendapatan: 0 }, '6': { modal: 3650000, pendapatan: 0 } },
             transaksi: [], slotData: {}, selectedUnit: '19',
             searchQuery: '',
@@ -401,7 +403,7 @@
             totalBersih() { 
                 let totalModal = 0; for (let key in this.units) totalModal += this.units[key].modal;
                 const untungKotor = this.totalKotor - totalModal; 
-                return untungKotor - this.totalPengeluaran; 
+                return untungKotor - this.totalPengeluaran(); // FIX BUG: Tambahkan kurung ()
             },
             
             rataRataPerJam() {
@@ -474,7 +476,9 @@
                 return co < now; 
             },
             getOriginalIndex(filteredItem) {
-                return this.transaksi.findIndex(t => t.id_transaksi === filteredItem.id_transaksi || (t.checkin === filteredItem.checkin && t.nama === filteredItem.nama && t.nominal === filteredItem.nominal));
+                // FIX BUG: Ditambahkan validasi agar tidak error jika item tidak ditemukan
+                const idx = this.transaksi.findIndex(t => t.id_transaksi === filteredItem.id_transaksi || (t.checkin === filteredItem.checkin && t.nama === filteredItem.nama && t.nominal === filteredItem.nominal));
+                return idx !== -1 ? idx : 0; 
             },
 
             toggleSelectAll(e) {
@@ -485,7 +489,6 @@
                 }
             },
 
-            // FITUR BARU: HAPUS MASSAL (TUTUP BUKU BULANAN)
             hapusBulk() {
                 if (!confirm(`Hapus ${this.selectedItems.length} transaksi terpilih? Data di cloud juga akan terhapus.`)) return;
                 
@@ -697,17 +700,12 @@
                 this.transaksi.splice(idx, 1); this.simpanData();
             },
 
-            // FITUR BARU: RESET PER UNIT
             resetUnit(unit) {
                 if (!confirm(`Reset semua data di Unit ${unit}? Data di cloud akan ikut terhapus.`)) return;
                 
-                // Hapus dari pendapatan
                 this.units[unit].pendapatan = 0;
-                
-                // Hapus transaksi unit ini
                 this.transaksi = this.transaksi.filter(t => t.unit !== unit);
                 
-                // Hapus jadwal (slotData) unit ini
                 const newSlotData = {};
                 for (let key in this.slotData) {
                     if (!key.startsWith(unit + '|')) {
