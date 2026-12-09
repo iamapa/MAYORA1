@@ -403,7 +403,7 @@
             totalBersih() { 
                 let totalModal = 0; for (let key in this.units) totalModal += this.units[key].modal;
                 const untungKotor = this.totalKotor - totalModal; 
-                return untungKotor - this.totalPengeluaran(); // FIX BUG: Tambahkan kurung ()
+                return untungKotor - this.totalPengeluaran();
             },
             
             rataRataPerJam() {
@@ -476,7 +476,6 @@
                 return co < now; 
             },
             getOriginalIndex(filteredItem) {
-                // FIX BUG: Ditambahkan validasi agar tidak error jika item tidak ditemukan
                 const idx = this.transaksi.findIndex(t => t.id_transaksi === filteredItem.id_transaksi || (t.checkin === filteredItem.checkin && t.nama === filteredItem.nama && t.nominal === filteredItem.nominal));
                 return idx !== -1 ? idx : 0; 
             },
